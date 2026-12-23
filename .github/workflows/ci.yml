@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: make test
+      - run: make build && ./raytracer -q -scene spheres -w 160 -s 4 -o smoke.png && test -s smoke.png
+      - name: AddressSanitizer + UndefinedBehaviorSanitizer
+        run: make clean test CFLAGS="-O1 -g -std=c11 -D_DEFAULT_SOURCE -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all"
+      - name: ThreadSanitizer
+        run: |
+          make clean build CFLAGS="-O1 -g -std=c11 -D_DEFAULT_SOURCE -fsanitize=thread"
+          TSAN_OPTIONS=halt_on_error=1 ./raytracer -q -scene final -w 160 -s 4 -t 8 -o tsan.png
